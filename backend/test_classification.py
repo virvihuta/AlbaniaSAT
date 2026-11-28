@@ -81,3 +81,11 @@ def test_ingest_wrong_key():
 def test_ingest_missing_data():
     r = client.post("/ingest/classification", json={}, headers={"X-API-Key": "falsch"})
     assert r.status_code == 422
+
+
+def test_classes_have_the_website_colors():
+    r = client.get("/classes")
+    assert r.status_code == 200
+    built_up = [c for c in r.json() if c["code"] == "built_up"][0]
+    assert built_up["color_hex"] == "#8C5EC4"
+    assert built_up["name_de"] == "Bebaute Fläche"
