@@ -111,6 +111,7 @@ struct ArticleCard: View {
                 // Big thin title
                 Text(article.title)
                     .font(.montserratLight(28))
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if let summary = article.summary {
                     Text(summary)
@@ -130,6 +131,7 @@ struct ArticleCard: View {
             }
             .padding(20)
         }
+        .multilineTextAlignment(.leading)
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(
