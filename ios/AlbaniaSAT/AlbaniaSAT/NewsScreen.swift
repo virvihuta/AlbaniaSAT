@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Stories tab: the articles from the API as cards, like on the website (Regis)
+// Stories tab: the articles from the API as cards, like on the website
 struct NewsScreen: View {
     @State private var model = NewsViewModel()
 
@@ -8,7 +8,13 @@ struct NewsScreen: View {
         ScrollView {
             VStack(spacing: 20) {
                 ForEach(model.articles) { article in
-                    ArticleCard(article: article)
+                    // Tapping a card opens the article
+                    NavigationLink {
+                        ArticleScreen(article: article)
+                    } label: {
+                        ArticleCard(article: article)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 // Button at the end, only if there are more articles
@@ -113,23 +119,9 @@ struct ArticleCard: View {
                         .lineLimit(3)
                 }
 
-                // Author: red circle with initials, name and date
-                HStack(spacing: 12) {
-                    Text(article.initials)
-                        .font(.montserratBold(13))
-                        .foregroundStyle(Color.brandRed)
-                        .frame(width: 40, height: 40)
-                        .background(Color.brandRed.opacity(0.1))
-                        .clipShape(Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(article.authorName)
-                            .font(.montserratBold(14))
-                        if let date = article.date {
-                            Text(date, format: .dateTime.day().month(.abbreviated).year())
-                                .font(.montserrat(13))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                // Author with initials and date, arrow on the right
+                HStack {
+                    AuthorRow(article: article)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .foregroundStyle(Color.brandRed)
