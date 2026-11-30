@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Stories tab: the articles from the API as cards, like on the website
+// Stories tab: the articles from the API as cards, like on the website (Regis)
 struct NewsScreen: View {
     @State private var model = NewsViewModel()
 
@@ -19,6 +19,7 @@ struct NewsScreen: View {
                         HStack(spacing: 8) {
                             if model.isLoading {
                                 ProgressView()
+                                    .tint(Color.brandRed)
                             }
                             Text("Load more")
                                 .font(.montserratBold(16))
@@ -32,18 +33,21 @@ struct NewsScreen: View {
                 }
             }
             .padding(16)
+            .frame(maxWidth: .infinity)
         }
-        .background(Color(.systemGroupedBackground))
         .overlay {
-            // First loading: a circle in the middle
+            // First loading: a red circle in the middle
             if model.articles.isEmpty && model.isLoading {
                 ProgressView()
+                    .tint(Color.brandRed)
+                    .controlSize(.large)
             }
             // No internet or server error: message and "Try again"
             if model.articles.isEmpty && model.failed {
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.largeTitle)
+                        .foregroundStyle(Color.brandRed)
                     Text("The stories didn't load")
                         .font(.montserratBold(20))
                     Text("Check your connection and try again.")
@@ -109,12 +113,13 @@ struct ArticleCard: View {
                         .lineLimit(3)
                 }
 
-                // Author: circle with initials, name and date
+                // Author: red circle with initials, name and date
                 HStack(spacing: 12) {
                     Text(article.initials)
                         .font(.montserratBold(13))
+                        .foregroundStyle(Color.brandRed)
                         .frame(width: 40, height: 40)
-                        .background(Color(.systemGroupedBackground))
+                        .background(Color.brandRed.opacity(0.1))
                         .clipShape(Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(article.authorName)
@@ -133,8 +138,12 @@ struct ArticleCard: View {
             }
             .padding(20)
         }
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.gray.opacity(0.2))
+        )
         .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
     }
 }
