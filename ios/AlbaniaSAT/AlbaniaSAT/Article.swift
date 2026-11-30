@@ -1,6 +1,6 @@
 import SwiftUI
 
-// One news article from GET /articles (Regis)
+// One news article from GET /articles and GET /articles/{slug}
 struct Article: Codable, Identifiable {
     let id: Int
     let title: String
@@ -10,6 +10,8 @@ struct Article: Codable, Identifiable {
     let publishedAt: String
     let category: String?
     let author: String?
+    // The full text, only in GET /articles/{slug} (in the list it is empty)
+    let content: String?
 
     // The date from "2026-11-14T15:26:43..." (only the day is used)
     var date: Date? {
@@ -41,6 +43,12 @@ struct Article: Codable, Identifiable {
         let parts = authorName.split(separator: " ")
         let letters = parts.compactMap { $0.first }
         return String(letters.prefix(2))
+    }
+
+    // The text split into paragraphs (an empty line between two paragraphs)
+    var paragraphs: [String] {
+        guard let content else { return [] }
+        return content.components(separatedBy: "\n\n")
     }
 }
 
