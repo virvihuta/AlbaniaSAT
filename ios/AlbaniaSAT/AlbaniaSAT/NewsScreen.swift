@@ -41,6 +41,7 @@ struct NewsScreen: View {
             .padding(16)
             .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             // First loading: a red circle in the middle
             if model.articles.isEmpty && model.isLoading {
