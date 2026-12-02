@@ -25,6 +25,13 @@ class ArticleData(BaseModel):
     image_url: str | None = None
     status: str = "draft"  # "draft" or "published"
     category: Category | None = None  # one of the 5 topics, or null
+    # Translations (optional). Empty or null → the public API shows the English text
+    title_sq: str | None = None
+    summary_sq: str | None = None
+    content_sq: str | None = None
+    title_de: str | None = None
+    summary_de: str | None = None
+    content_de: str | None = None
 
 
 def check(data: ArticleData):
@@ -81,6 +88,7 @@ def list_all(
 
 @router.get("/{article_id}")
 def get_one(article_id: int):
+    """One article with all fields, also the Albanian and German translations."""
     with engine.connect() as db:
         row = db.execute(text("SELECT * FROM articles WHERE id = :id"), {"id": article_id}).mappings().first()
     if not row:
@@ -94,9 +102,15 @@ def create(data: ArticleData, user=Depends(editor)):
     try:
         with engine.begin() as db:
             new_id = db.execute(text("""
-                INSERT INTO articles (title, slug, summary, content, image_url, status, category, author_id, published_at)
-                VALUES (:title, :slug, :summary, :content, :image_url, :status, :category, :author,
-                        CASE WHEN :status = 'published' THEN CURRENT_TIMESTAMP END)
+                INSERT INTO articles (
+                    title, slug, summary, content, image_url, status, category, author_id, published_at,
+                    title_sq, summary_sq, content_sq, title_de, summary_de, content_de
+                )
+                VALUES (
+                    :title, :slug, :summary, :content, :image_url, :status, :category, :author,
+                    CASE WHEN :status = 'published' THEN CURRENT_TIMESTAMP END,
+                    :title_sq, :summary_sq, :content_sq, :title_de, :summary_de, :content_de
+                )
                 RETURNING id
             """), {**data.model_dump(), "author": int(user["sub"])}).scalar()
     except IntegrityError:
@@ -111,7 +125,10 @@ def update(article_id: int, data: ArticleData):
         with engine.begin() as db:
             result = db.execute(text("""
                 UPDATE articles SET title = :title, slug = :slug, summary = :summary, content = :content,
-                    image_url = :image_url, status = :status, category = :category, updated_at = CURRENT_TIMESTAMP,
+                    image_url = :image_url, status = :status, category = :category,
+                    title_sq = :title_sq, summary_sq = :summary_sq, content_sq = :content_sq,
+                    title_de = :title_de, summary_de = :summary_de, content_de = :content_de,
+                    updated_at = CURRENT_TIMESTAMP,
                     published_at = CASE WHEN :status = 'published' THEN COALESCE(published_at, CURRENT_TIMESTAMP) END
                 WHERE id = :id
             """), {**data.model_dump(), "id": article_id})
