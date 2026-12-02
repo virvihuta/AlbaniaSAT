@@ -45,14 +45,14 @@ export default function Explorer() {
     getJSON('/classes')
       .then((list) => setClassIds(Object.fromEntries(list.map((c) => [c.id, c.code]))))
       .catch(() => setClassIds({}))
-    // Years with region results. As long as there are none, take the years of the patches.
-    getJSON('/years')
-      .then((list) => (list.length > 0 ? list : getJSON('/patches/years')))
-      .then((list) => {
+    // All years that have region results (/years) or patches (/patches/years), sorted, each once.
+    // If one of the two requests fails, the other one is still used.
+    Promise.all([getJSON('/years').catch(() => []), getJSON('/patches/years').catch(() => [])])
+      .then(([regionYears, patchYears]) => {
+        const list = [...new Set([...regionYears, ...patchYears])].sort((a, b) => a - b)
         setYears(list)
         setYear(list[list.length - 1] ?? null)
       })
-      .catch(() => setYears([]))
   }, [])
 
   // Patches and summary of the selected region (and year, if the API has years).
@@ -159,7 +159,6 @@ export default function Explorer() {
   const patch = patches?.features.find((f) => f.properties.id === patchId)?.properties
 
   // Probabilities of the clicked patch, highest first: [{ class, value }, ...]
-  // The keys can be class codes ("cropland") or the old database ids ("2"), both work.
   const probabilities = useMemo(() => {
     if (!patchDetail?.probabilities) return []
     return Object.entries(patchDetail.probabilities)
