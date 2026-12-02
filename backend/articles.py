@@ -11,18 +11,36 @@ router = APIRouter(prefix="/articles", tags=["Articles"])
 # Allowed topics (the same list as the check in the database). Other values → 422
 Category = Literal["urban_growth", "forests", "coast", "agriculture", "methodology"]
 
-COLUMNS = """
-    a.id, a.title, a.slug, a.summary, a.image_url, a.published_at, a.category,
-    u.display_name AS author
-"""
+# Allowed languages. Other values → 422
+Language = Literal["en", "sq", "de"]
 
-# Same filter for the list and for the count
+# Same filter for the list and for the count. The search also looks in the translated titles.
 FILTER = """
     WHERE a.status = 'published'
-      AND (lower(a.title) LIKE :q OR lower(coalesce(a.summary, '')) LIKE :q)
+      AND (lower(a.title) LIKE :q
+           OR lower(coalesce(a.summary, '')) LIKE :q
+           OR lower(coalesce(a.title_sq, '')) LIKE :q
+           OR lower(coalesce(a.title_de, '')) LIKE :q)
       AND (:year IS NULL OR EXTRACT(YEAR FROM a.published_at) = :year)
       AND (:category IS NULL OR a.category = :category)
 """
+
+
+def translated(column: str, lang: str) -> str:
+    """SQL for one text column in the chosen language.
+    If the translation is NULL or empty, the English text is used.
+    lang can only be en, sq or de (FastAPI checks it), so it is safe in the SQL text."""
+    if lang == "en":
+        return f"a.{column}"
+    return f"COALESCE(NULLIF(a.{column}_{lang}, ''), a.{column}) AS {column}"
+
+
+def columns(lang: str) -> str:
+    """The columns for the list and for one article, in the chosen language."""
+    return f"""
+        a.id, {translated("title", lang)}, a.slug, {translated("summary", lang)},
+        a.image_url, a.published_at, a.category, u.display_name AS author
+    """
 
 
 @router.get("")
@@ -30,10 +48,12 @@ def list_articles(
     q: str = "",
     year: int | None = None,
     category: Category | None = None,
+    lang: Language = "en",
     page: int = Query(1, ge=1),
     page_size: int = Query(9, ge=1, le=50),
 ):
-    """Published articles, page by page. Optional search (?q=...), year (?year=2025) and topic (?category=forests)."""
+    """Published articles, page by page. Optional search (?q=...), year (?year=2025), topic (?category=forests)
+    and language (?lang=sq or de, English is the fallback)."""
     params = {"q": f"%{q.lower()}%", "year": year, "category": category}
     with engine.connect() as db:
         total = db.execute(
@@ -42,7 +62,7 @@ def list_articles(
         ).scalar()
         rows = db.execute(
             text(f"""
-                SELECT {COLUMNS}
+                SELECT {columns(lang)}
                 FROM articles a LEFT JOIN users u ON u.id = a.author_id
                 {FILTER}
                 ORDER BY a.published_at DESC, a.id DESC
@@ -69,12 +89,12 @@ def list_years():
 
 
 @router.get("/{slug}")
-def get_article(slug: str):
-    """One published article with its full content."""
+def get_article(slug: str, lang: Language = "en"):
+    """One published article with its full content. Optional ?lang=sq or de, English is the fallback."""
     with engine.connect() as db:
         row = db.execute(
             text(f"""
-                SELECT {COLUMNS}, a.content
+                SELECT {columns(lang)}, {translated("content", lang)}
                 FROM articles a LEFT JOIN users u ON u.id = a.author_id
                 WHERE a.status = 'published' AND a.slug = :slug
             """),
