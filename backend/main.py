@@ -10,6 +10,7 @@ from auth import router as auth_router
 from classification import router as classification_router
 from contact import router as contact_router
 from faqs import router as faqs_router
+from grid import router as grid_router
 from ingest import router as ingest_router
 from metrics import router as metrics_router
 from patches import router as patches_router
@@ -39,6 +40,7 @@ app.include_router(classification_router)
 app.include_router(ingest_router)
 app.include_router(contact_router)
 app.include_router(patches_router)
+app.include_router(grid_router)
 app.include_router(faqs_router)
 app.include_router(metrics_router)
 
