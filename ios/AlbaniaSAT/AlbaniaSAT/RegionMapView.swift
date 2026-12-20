@@ -3,9 +3,9 @@ import MapKit
 
 struct RegionMapView: View {
     @StateObject private var service = RegionService()
+    @StateObject private var patchService = PatchService()
     @State private var selectedRegionId: Int?
 
-    // Albania, so the whole country is visible at the start
     private let wholeCountry = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 41.15, longitude: 20.2),
         span: MKCoordinateSpan(latitudeDelta: 3.4, longitudeDelta: 2.4)
@@ -14,7 +14,6 @@ struct RegionMapView: View {
 
     private let borderColor = Color(red: 0.90, green: 0.02, blue: 0.08)
 
-    // The name of the region the user tapped
     private var selectedName: String? {
         service.shapes.first { $0.regionId == selectedRegionId }?.name
     }
@@ -26,8 +25,13 @@ struct RegionMapView: View {
                     let isSelected = shape.regionId == selectedRegionId
 
                     MapPolygon(coordinates: shape.coordinates)
-                        .foregroundStyle(borderColor.opacity(isSelected ? 0.40 : 0.12))
+                        .foregroundStyle(borderColor.opacity(isSelected ? 0.10 : 0.12))
                         .stroke(borderColor, lineWidth: isSelected ? 3 : 1.5)
+                }
+
+                ForEach(patchService.patches) { patch in
+                    MapCircle(center: patch.coordinate, radius: 320)
+                        .foregroundStyle(color(for: patch).opacity(0.75))
                 }
             }
             .onTapGesture { screenPoint in
@@ -36,9 +40,9 @@ struct RegionMapView: View {
             }
         }
         .overlay(alignment: .top) {
-            if service.isLoading {
-                banner(ProgressView("Loading regions"))
-            } else if let errorText = service.errorText {
+            if service.isLoading || patchService.isLoading {
+                banner(ProgressView("Loading"))
+            } else if let errorText = service.errorText ?? patchService.errorText {
                 banner(Text(errorText).font(.footnote))
             }
         }
@@ -49,11 +53,16 @@ struct RegionMapView: View {
         }
         .task {
             camera = .region(wholeCountry)
+            await patchService.loadSetup()
             await service.load()
         }
     }
 
-    // Finds the shape under the tap. Nothing hit means the selection is cleared.
+    private func color(for patch: Patch) -> Color {
+        guard let classId = patch.classId else { return .gray }
+        return patchService.classes[classId]?.color ?? .gray
+    }
+
     private func select(at point: CLLocationCoordinate2D) {
         let hit = service.shapes.first { $0.contains(point) }
 
@@ -64,7 +73,12 @@ struct RegionMapView: View {
             } else {
                 selectedRegionId = nil
                 camera = .region(wholeCountry)
+                patchService.clear()
             }
+        }
+
+        if let hit {
+            Task { await patchService.loadPatches(regionId: hit.regionId) }
         }
     }
 
@@ -80,7 +94,7 @@ struct RegionMapView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(.headline)
-                Text("Region")
+                Text("\(patchService.patches.count) patches")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -89,6 +103,7 @@ struct RegionMapView: View {
                 withAnimation {
                     selectedRegionId = nil
                     camera = .region(wholeCountry)
+                    patchService.clear()
                 }
             } label: {
                 Image(systemName: "xmark.circle.fill")
