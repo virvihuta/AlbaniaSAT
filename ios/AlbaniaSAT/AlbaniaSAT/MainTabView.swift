@@ -5,7 +5,9 @@ struct MainTabView: View {
     var body: some View {
         TabView {
             NavigationStack {
-                MapScreen()
+                RegionMapView()
+                    .navigationTitle("Map")
+                    .navigationBarTitleDisplayMode(.inline)
             }
             .tabItem {
                 Label("Map", systemImage: "map")
