@@ -22,6 +22,7 @@ struct PatchProperties: Decodable {
     // Can be empty when a patch has no prediction yet
     let predictedClassId: Int?
     let confidence: Double?
+    let referenceClassId: Int?
     let imageUrl: String?
 }
 
@@ -29,8 +30,10 @@ struct PatchProperties: Decodable {
 struct Patch: Identifiable {
     let id: Int
     let coordinate: CLLocationCoordinate2D
+    let year: Int
     let classId: Int?
     let confidence: Double?
+    let referenceClassId: Int?
     let imageUrl: String?
 }
 
@@ -43,8 +46,10 @@ extension PatchFeature {
                 latitude: geometry.coordinates[1],
                 longitude: geometry.coordinates[0]
             ),
+            year: properties.year,
             classId: properties.predictedClassId,
             confidence: properties.confidence,
+            referenceClassId: properties.referenceClassId,
             imageUrl: properties.imageUrl
         )
     }

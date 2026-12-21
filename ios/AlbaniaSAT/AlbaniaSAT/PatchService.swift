@@ -8,6 +8,11 @@ final class PatchService: ObservableObject {
     @Published var isLoading = false
     @Published var errorText: String?
 
+    // The same classes, but found by their code, for the probabilities
+    var classesByCode: [String: LandCoverClass] {
+        Dictionary(uniqueKeysWithValues: classes.values.map { ($0.code, $0) })
+    }
+
     private let base = "https://albaniasat-api.onrender.com"
     private var year: Int?
 
@@ -17,6 +22,9 @@ final class PatchService: ObservableObject {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
     }()
+
+    // No snake case strategy here, PatchDetail writes its keys out by hand
+    private let plainDecoder = JSONDecoder()
 
     // Loads the seven classes and the newest year. Runs once at start.
     func loadSetup() async {
@@ -51,6 +59,14 @@ final class PatchService: ObservableObject {
         }
 
         isLoading = false
+    }
+
+    // Loads one patch with all seven probabilities
+    func loadDetail(id: Int) async throws -> PatchDetail {
+        var request = URLRequest(url: URL(string: base + "/patches/\(id)")!)
+        request.timeoutInterval = 90
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try plainDecoder.decode(PatchDetail.self, from: data)
     }
 
     func clear() {
