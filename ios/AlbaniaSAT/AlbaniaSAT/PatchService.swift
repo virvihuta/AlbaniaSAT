@@ -5,6 +5,8 @@ import Combine
 final class PatchService: ObservableObject {
     @Published var classes: [Int: LandCoverClass] = [:]
     @Published var patches: [Patch] = []
+    @Published var years: [Int] = []
+    @Published var year: Int?
     @Published var isLoading = false
     @Published var errorText: String?
 
@@ -13,8 +15,12 @@ final class PatchService: ObservableObject {
         Dictionary(uniqueKeysWithValues: classes.values.map { ($0.code, $0) })
     }
 
+    // The classes sorted by id, for the legend
+    var sortedClasses: [LandCoverClass] {
+        classes.values.sorted { $0.id < $1.id }
+    }
+
     private let base = "https://albaniasat-api.onrender.com"
-    private var year: Int?
 
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -26,7 +32,7 @@ final class PatchService: ObservableObject {
     // No snake case strategy here, PatchDetail writes its keys out by hand
     private let plainDecoder = JSONDecoder()
 
-    // Loads the seven classes and the newest year. Runs once at start.
+    // Loads the seven classes and the list of years. Runs once at start.
     func loadSetup() async {
         guard classes.isEmpty else { return }
 
@@ -34,14 +40,15 @@ final class PatchService: ObservableObject {
             let classList: [LandCoverClass] = try await get("/classes")
             classes = Dictionary(uniqueKeysWithValues: classList.map { ($0.id, $0) })
 
-            let years: [Int] = try await get("/patches/years")
+            years = try await get("/patches/years")
+            years.sort()
             year = years.max()
         } catch {
             errorText = error.localizedDescription
         }
     }
 
-    // Loads the patches of one region
+    // Loads the patches of one region for the chosen year
     func loadPatches(regionId: Int) async {
         guard let year else { return }
 
@@ -59,6 +66,18 @@ final class PatchService: ObservableObject {
         }
 
         isLoading = false
+    }
+
+    // Changes the year and loads the patches of that year again
+    func selectYear(_ newYear: Int, regionId: Int?) async {
+        guard newYear != year else { return }
+        year = newYear
+
+        if let regionId {
+            await loadPatches(regionId: regionId)
+        } else {
+            patches = []
+        }
     }
 
     // Loads one patch with all seven probabilities
