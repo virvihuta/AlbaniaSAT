@@ -5,6 +5,7 @@ struct RegionMapView: View {
     @StateObject private var service = RegionService()
     @StateObject private var patchService = PatchService()
     @State private var selectedRegionId: Int?
+    @State private var selectedPatch: Patch?
 
     private let wholeCountry = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 41.15, longitude: 20.2),
@@ -13,6 +14,9 @@ struct RegionMapView: View {
     @State private var camera: MapCameraPosition = .automatic
 
     private let borderColor = Color(red: 0.90, green: 0.02, blue: 0.08)
+
+    // How close the tap has to be to a patch, in metres
+    private let patchTapDistance: CLLocationDistance = 500
 
     private var selectedName: String? {
         service.shapes.first { $0.regionId == selectedRegionId }?.name
@@ -36,7 +40,7 @@ struct RegionMapView: View {
             }
             .onTapGesture { screenPoint in
                 guard let tapped = proxy.convert(screenPoint, from: .local) else { return }
-                select(at: tapped)
+                handleTap(at: tapped)
             }
         }
         .overlay(alignment: .top) {
@@ -51,6 +55,14 @@ struct RegionMapView: View {
                 regionCard(name: name)
             }
         }
+        .sheet(item: $selectedPatch) { patch in
+            PatchDetailView(
+                patch: patch,
+                classes: patchService.classes,
+                classesByCode: patchService.classesByCode,
+                service: patchService
+            )
+        }
         .task {
             camera = .region(wholeCountry)
             await patchService.loadSetup()
@@ -61,6 +73,35 @@ struct RegionMapView: View {
     private func color(for patch: Patch) -> Color {
         guard let classId = patch.classId else { return .gray }
         return patchService.classes[classId]?.color ?? .gray
+    }
+
+    // A patch close to the tap wins. Otherwise the tap selects a region.
+    private func handleTap(at point: CLLocationCoordinate2D) {
+        if let patch = nearestPatch(to: point) {
+            selectedPatch = patch
+            return
+        }
+        select(at: point)
+    }
+
+    private func nearestPatch(to point: CLLocationCoordinate2D) -> Patch? {
+        let tap = CLLocation(latitude: point.latitude, longitude: point.longitude)
+
+        let closest = patchService.patches.min { first, second in
+            distance(from: tap, to: first) < distance(from: tap, to: second)
+        }
+
+        guard let closest, distance(from: tap, to: closest) <= patchTapDistance else {
+            return nil
+        }
+        return closest
+    }
+
+    private func distance(from location: CLLocation, to patch: Patch) -> CLLocationDistance {
+        CLLocation(
+            latitude: patch.coordinate.latitude,
+            longitude: patch.coordinate.longitude
+        ).distance(from: location)
     }
 
     private func select(at point: CLLocationCoordinate2D) {
