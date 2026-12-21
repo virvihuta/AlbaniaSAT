@@ -1,11 +1,24 @@
 import SwiftUI
 import MapKit
 
+// Which sheet is open. Only one sheet can be open at a time.
+enum MapSheet: Identifiable {
+    case region
+    case patch(Patch)
+
+    var id: String {
+        switch self {
+        case .region: return "region"
+        case .patch(let patch): return "patch-\(patch.id)"
+        }
+    }
+}
+
 struct RegionMapView: View {
     @StateObject private var service = RegionService()
     @StateObject private var patchService = PatchService()
     @State private var selectedRegionId: Int?
-    @State private var selectedPatch: Patch?
+    @State private var sheet: MapSheet?
 
     private let wholeCountry = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 41.15, longitude: 20.2),
@@ -55,13 +68,24 @@ struct RegionMapView: View {
                 regionCard(name: name)
             }
         }
-        .sheet(item: $selectedPatch) { patch in
-            PatchDetailView(
-                patch: patch,
-                classes: patchService.classes,
-                classesByCode: patchService.classesByCode,
-                service: patchService
-            )
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .region:
+                if let selectedName {
+                    RegionSheetView(
+                        name: selectedName,
+                        patches: patchService.patches,
+                        classes: patchService.classes
+                    )
+                }
+            case .patch(let patch):
+                PatchDetailView(
+                    patch: patch,
+                    classes: patchService.classes,
+                    classesByCode: patchService.classesByCode,
+                    service: patchService
+                )
+            }
         }
         .task {
             camera = .region(wholeCountry)
@@ -78,7 +102,7 @@ struct RegionMapView: View {
     // A patch close to the tap wins. Otherwise the tap selects a region.
     private func handleTap(at point: CLLocationCoordinate2D) {
         if let patch = nearestPatch(to: point) {
-            selectedPatch = patch
+            sheet = .patch(patch)
             return
         }
         select(at: point)
@@ -132,14 +156,26 @@ struct RegionMapView: View {
 
     private func regionCard(name: String) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.headline)
-                Text("\(patchService.patches.count) patches")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Button {
+                sheet = .region
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name)
+                            .font(.headline)
+                        Text("\(patchService.patches.count) patches")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Image(systemName: "chevron.up")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .buttonStyle(.plain)
+
             Spacer()
+
             Button {
                 withAnimation {
                     selectedRegionId = nil
