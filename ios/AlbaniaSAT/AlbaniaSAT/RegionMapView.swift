@@ -18,6 +18,7 @@ struct RegionMapView: View {
     @StateObject private var service = RegionService()
     @StateObject private var patchService = PatchService()
     @State private var selectedRegionId: Int?
+    @State private var selectedClassId: Int?
     @State private var sheet: MapSheet?
 
     private let wholeCountry = MKCoordinateRegion(
@@ -35,6 +36,22 @@ struct RegionMapView: View {
         service.shapes.first { $0.regionId == selectedRegionId }?.name
     }
 
+    // Only the patches of the chosen class. Without a class: all of them.
+    private var visiblePatches: [Patch] {
+        guard let selectedClassId else { return patchService.patches }
+        return patchService.patches.filter { $0.classId == selectedClassId }
+    }
+
+    // How many patches every class has, for the numbers on the chips
+    private var countPerClass: [Int: Int] {
+        var counts: [Int: Int] = [:]
+        for patch in patchService.patches {
+            guard let classId = patch.classId else { continue }
+            counts[classId, default: 0] += 1
+        }
+        return counts
+    }
+
     var body: some View {
         MapReader { proxy in
             Map(position: $camera) {
@@ -46,7 +63,7 @@ struct RegionMapView: View {
                         .stroke(borderColor, lineWidth: isSelected ? 3 : 1.5)
                 }
 
-                ForEach(patchService.patches) { patch in
+                ForEach(visiblePatches) { patch in
                     MapCircle(center: patch.coordinate, radius: 320)
                         .foregroundStyle(color(for: patch).opacity(0.75))
                 }
@@ -65,7 +82,22 @@ struct RegionMapView: View {
         }
         .overlay(alignment: .bottom) {
             if let name = selectedName {
-                regionCard(name: name)
+                VStack(spacing: 10) {
+                    MapFilterBar(
+                        years: patchService.years,
+                        classes: patchService.sortedClasses,
+                        countPerClass: countPerClass,
+                        selectedYear: $patchService.year,
+                        selectedClassId: $selectedClassId,
+                        onYearTap: { year in
+                            Task {
+                                await patchService.selectYear(year, regionId: selectedRegionId)
+                            }
+                        }
+                    )
+
+                    regionCard(name: name)
+                }
             }
         }
         .sheet(item: $sheet) { which in
@@ -99,7 +131,7 @@ struct RegionMapView: View {
         return patchService.classes[classId]?.color ?? .gray
     }
 
-    // A patch close to the tap wins. Otherwise the tap selects a region.
+    // A visible patch close to the tap wins. Otherwise the tap selects a region.
     private func handleTap(at point: CLLocationCoordinate2D) {
         if let patch = nearestPatch(to: point) {
             sheet = .patch(patch)
@@ -111,7 +143,7 @@ struct RegionMapView: View {
     private func nearestPatch(to point: CLLocationCoordinate2D) -> Patch? {
         let tap = CLLocation(latitude: point.latitude, longitude: point.longitude)
 
-        let closest = patchService.patches.min { first, second in
+        let closest = visiblePatches.min { first, second in
             distance(from: tap, to: first) < distance(from: tap, to: second)
         }
 
@@ -132,6 +164,8 @@ struct RegionMapView: View {
         let hit = service.shapes.first { $0.contains(point) }
 
         withAnimation {
+            selectedClassId = nil
+
             if let hit {
                 selectedRegionId = hit.regionId
                 camera = .region(hit.boundingRegion)
@@ -163,7 +197,7 @@ struct RegionMapView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name)
                             .font(.headline)
-                        Text("\(patchService.patches.count) patches")
+                        Text("\(visiblePatches.count) patches")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -179,6 +213,7 @@ struct RegionMapView: View {
             Button {
                 withAnimation {
                     selectedRegionId = nil
+                    selectedClassId = nil
                     camera = .region(wholeCountry)
                     patchService.clear()
                 }
