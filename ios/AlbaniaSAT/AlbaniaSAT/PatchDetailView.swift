@@ -6,15 +6,17 @@ struct PatchDetailView: View {
     let classesByCode: [String: LandCoverClass]
     let service: PatchService
 
+    @Environment(\.locale) private var locale
     @State private var detail: PatchDetail?
     @State private var failed = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                sectionTitle("Patch \(patch.id) · \(patch.year)")
+                // String(...) keeps the numbers plain, otherwise 2021 shows as 2,021
+                sectionTitle("Patch \(String(patch.id)) · \(String(patch.year))")
                 satelliteImage
-                Text("Sentinel-2 · 64 × 64 px · 640 × 640 m")
+                Text(verbatim: "Sentinel-2 · 64 × 64 px · 640 × 640 m")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -44,8 +46,11 @@ struct PatchDetailView: View {
 
     // MARK: - Pieces
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased())
+    // LocalizedStringKey instead of String, so the title gets translated.
+    // textCase makes it upper case after the translation, not before.
+    private func sectionTitle(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .textCase(.uppercase)
             .font(.caption)
             .tracking(1.5)
             .foregroundStyle(.secondary)
@@ -83,18 +88,18 @@ struct PatchDetailView: View {
     private var rows: some View {
         VStack(spacing: 0) {
             Divider()
-            row("Model prediction", value: predicted?.nameEn ?? "unknown", color: predicted?.color)
+            row("Model prediction", value: className(predicted), color: predicted?.color)
             Divider()
             row("Model confidence", value: percentText(patch.confidence))
             Divider()
-            row("Model version", value: detail?.modelVersion ?? "...")
+            row("Model version", value: Text(verbatim: detail?.modelVersion ?? "..."))
             Divider()
-            row("Reference label", value: reference?.nameEn ?? "unknown", color: reference?.color)
+            row("Reference label", value: className(reference), color: reference?.color)
             Divider()
         }
     }
 
-    private func row(_ title: String, value: String, color: Color? = nil) -> some View {
+    private func row(_ title: LocalizedStringKey, value: Text, color: Color? = nil) -> some View {
         HStack(spacing: 8) {
             Text(title)
                 .foregroundStyle(.secondary)
@@ -102,7 +107,7 @@ struct PatchDetailView: View {
             if let color {
                 Circle().fill(color).frame(width: 10, height: 10)
             }
-            Text(value)
+            value
                 .fontWeight(.semibold)
                 .multilineTextAlignment(.trailing)
         }
@@ -113,11 +118,15 @@ struct PatchDetailView: View {
     @ViewBuilder
     private var matchLine: some View {
         if let isCorrect {
-            Text(isCorrect
-                 ? "The prediction matches the reference label."
-                 : "The prediction does not match the reference label.")
-                .font(.subheadline)
-                .foregroundStyle(isCorrect ? .green : .red)
+            Group {
+                if isCorrect {
+                    Text("The prediction matches the reference label.")
+                } else {
+                    Text("The prediction does not match the reference label.")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(isCorrect ? .green : .red)
         } else if failed {
             Text("The details could not be loaded.")
                 .font(.subheadline)
@@ -131,7 +140,7 @@ struct PatchDetailView: View {
                 Circle().fill(item.color).frame(width: 10, height: 10)
                 Text(item.name)
                 Spacer()
-                Text(percentText(item.value))
+                percentText(item.value)
                     .foregroundStyle(.secondary)
             }
             .font(.subheadline)
@@ -171,15 +180,21 @@ struct PatchDetailView: View {
         return probabilities
             .compactMap { code, value -> (name: String, color: Color, value: Double)? in
                 guard let landCoverClass = classesByCode[code] else { return nil }
-                return (landCoverClass.nameEn, landCoverClass.color, value)
+                return (landCoverClass.name(for: locale), landCoverClass.color, value)
             }
             .sorted { $0.value > $1.value }
     }
 
-    private func percentText(_ value: Double?) -> String {
-        guard let value else { return "unknown" }
+    // The class name comes from the API, so it is not translated again
+    private func className(_ landCoverClass: LandCoverClass?) -> Text {
+        guard let landCoverClass else { return Text("unknown") }
+        return Text(verbatim: landCoverClass.name(for: locale))
+    }
+
+    private func percentText(_ value: Double?) -> Text {
+        guard let value else { return Text("unknown") }
         let percent = value * 100
-        if percent < 1 { return "<1%" }
-        return String(format: "%.0f%%", percent)
+        if percent < 1 { return Text(verbatim: "<1%") }
+        return Text(verbatim: String(format: "%.0f%%", percent))
     }
 }

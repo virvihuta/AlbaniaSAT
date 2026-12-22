@@ -5,6 +5,8 @@ struct RegionSheetView: View {
     let patches: [Patch]
     let classes: [Int: LandCoverClass]
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -25,7 +27,7 @@ struct RegionSheetView: View {
             sectionTitle("Selected region")
             Text(name)
                 .font(.system(size: 40, weight: .light))
-            Text(subtitle)
+            subtitle
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -34,7 +36,7 @@ struct RegionSheetView: View {
     private var confidenceCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             sectionTitle("Model confidence on the sample patches")
-            Text(averageConfidenceText)
+            averageConfidenceText
                 .font(.system(size: 40, weight: .light))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +56,7 @@ struct RegionSheetView: View {
                             .frame(width: 12, height: 12)
                         Text(item.name)
                         Spacer()
-                        Text("\(item.count)")
+                        Text(verbatim: String(item.count))
                             .foregroundStyle(.secondary)
                     }
 
@@ -79,8 +81,9 @@ struct RegionSheetView: View {
             .foregroundStyle(.secondary)
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased())
+    private func sectionTitle(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .textCase(.uppercase)
             .font(.caption)
             .tracking(1.5)
             .foregroundStyle(.secondary)
@@ -88,17 +91,18 @@ struct RegionSheetView: View {
 
     // MARK: - Values
 
-    private var subtitle: String {
-        let year = patches.first?.year
-        let yearText = year.map { "\($0) · " } ?? ""
-        return yearText + "\(patches.count) patches"
+    private var subtitle: Text {
+        guard let year = patches.first?.year else {
+            return Text("\(patches.count) patches")
+        }
+        return Text("\(String(year)) · \(patches.count) patches")
     }
 
-    private var averageConfidenceText: String {
+    private var averageConfidenceText: Text {
         let values = patches.compactMap(\.confidence)
-        guard !values.isEmpty else { return "unknown" }
+        guard !values.isEmpty else { return Text("unknown") }
         let average = values.reduce(0, +) / Double(values.count)
-        return String(format: "%.0f%%", average * 100)
+        return Text(verbatim: String(format: "%.0f%%", average * 100))
     }
 
     // Every class with its number of patches, biggest first
@@ -115,7 +119,7 @@ struct RegionSheetView: View {
             .compactMap { classId, count -> (name: String, color: Color, count: Int, share: Double)? in
                 guard let landCoverClass = classes[classId] else { return nil }
                 return (
-                    landCoverClass.nameEn,
+                    landCoverClass.name(for: locale),
                     landCoverClass.color,
                     count,
                     Double(count) / Double(total)
