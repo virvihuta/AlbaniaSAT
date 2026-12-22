@@ -10,6 +10,8 @@ struct MapFilterBar: View {
 
     let onYearTap: (Int) -> Void
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if years.count > 1 {
@@ -17,7 +19,7 @@ struct MapFilterBar: View {
                     HStack(spacing: 8) {
                         ForEach(years, id: \.self) { year in
                             chip(
-                                title: "\(year)",
+                                title: Text(verbatim: String(year)),
                                 color: .primary,
                                 isOn: year == selectedYear
                             ) {
@@ -31,15 +33,16 @@ struct MapFilterBar: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(title: "All", color: .primary, isOn: selectedClassId == nil) {
+                    chip(title: Text("All"), color: .primary, isOn: selectedClassId == nil) {
                         selectedClassId = nil
                     }
 
                     ForEach(classes) { landCoverClass in
+                        let name = landCoverClass.name(for: locale)
                         let count = countPerClass[landCoverClass.id] ?? 0
 
                         chip(
-                            title: "\(landCoverClass.nameEn) \(count)",
+                            title: Text(verbatim: "\(name) \(count)"),
                             color: landCoverClass.color,
                             isOn: selectedClassId == landCoverClass.id
                         ) {
@@ -58,7 +61,7 @@ struct MapFilterBar: View {
     }
 
     private func chip(
-        title: String,
+        title: Text,
         color: Color,
         isOn: Bool,
         action: @escaping () -> Void
@@ -68,7 +71,7 @@ struct MapFilterBar: View {
                 Circle()
                     .fill(color)
                     .frame(width: 8, height: 8)
-                Text(title)
+                title
                     .font(.caption)
                     .fontWeight(isOn ? .semibold : .regular)
             }

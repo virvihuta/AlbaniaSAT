@@ -12,6 +12,16 @@ struct LandCoverClass: Decodable, Identifiable {
     var color: Color {
         Color(hex: colorHex) ?? .gray
     }
+    
+    // The API sends the name in all three languages. This picks the one
+    // that matches the language the app is shown in.
+    func name(for locale: Locale) -> String {
+        switch locale.language.languageCode?.identifier {
+        case "de": return nameDe
+        case "sq": return nameSq
+        default: return nameEn
+        }
+    }
 }
 
 extension Color {
